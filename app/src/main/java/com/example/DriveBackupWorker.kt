@@ -182,6 +182,7 @@ class DriveBackupWorker(
                 val cursor = db.rawQuery("SELECT * FROM encomendas ORDER BY id DESC", null)
                 val rastreioIdx = cursor.getColumnIndex("rastreio")
                 val platIdx = cursor.getColumnIndex("plataforma")
+                val labIdx = cursor.getColumnIndex("laboratorio")
                 val blocoIdx = cursor.getColumnIndex("bloco")
                 val aptoIdx = cursor.getColumnIndex("apto")
                 val moradorIdx = cursor.getColumnIndex("morador")
@@ -194,6 +195,7 @@ class DriveBackupWorker(
                     val map = mutableMapOf<String, String>()
                     if (rastreioIdx != -1) map["rastreio"] = cursor.getString(rastreioIdx) ?: ""
                     if (platIdx != -1) map["plataforma"] = cursor.getString(platIdx) ?: ""
+                    if (labIdx != -1) map["laboratorio"] = cursor.getString(labIdx) ?: ""
                     if (blocoIdx != -1) map["bloco"] = cursor.getString(blocoIdx) ?: ""
                     if (aptoIdx != -1) map["apto"] = cursor.getString(aptoIdx) ?: ""
                     if (moradorIdx != -1) map["morador"] = cursor.getString(moradorIdx) ?: ""
@@ -276,7 +278,7 @@ class DriveBackupWorker(
                     }
 
                     val rastreio = item["rastreio"] ?: ""
-                    val plat = item["plataforma"] ?: ""
+                    val plat = (item["plataforma"] ?: "").ifBlank { item["laboratorio"] ?: "" }
                     val blocoApto = "${item["bloco"]} - ${item["apto"]}"
                     val morador = item["morador"] ?: ""
                     val status = item["status"] ?: ""

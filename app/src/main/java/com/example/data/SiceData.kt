@@ -63,7 +63,11 @@ data class Encomenda(
     val dataEntrega: String = "",
     val horaEntrega: String = "",
     val porteiroEntrega: String = "",
-    val assinaturaRaw: String = ""
+    val assinaturaRaw: String = "",
+    val laboratorio: String = "",
+    val tipo: String = "Encomenda",
+    val porteiroRecebeu: String = "",
+    val observacao: String = ""
 )
 
 @Entity(tableName = "block_qrcodes")
@@ -200,7 +204,7 @@ interface SiceDao {
 
 @Database(
     entities = [Morador::class, Porteiro::class, Entregador::class, Encomenda::class, BlockQrCode::class, WebData::class],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class SiceDatabase : RoomDatabase() {
@@ -210,6 +214,15 @@ abstract class SiceDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: SiceDatabase? = null
 
+        val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE encomendas ADD COLUMN laboratorio TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE encomendas ADD COLUMN tipo TEXT NOT NULL DEFAULT 'Encomenda'")
+                db.execSQL("ALTER TABLE encomendas ADD COLUMN porteiroRecebeu TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE encomendas ADD COLUMN observacao TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getDatabase(context: Context, scope: CoroutineScope): SiceDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -217,6 +230,7 @@ abstract class SiceDatabase : RoomDatabase() {
                     SiceDatabase::class.java,
                     "entregas.db"
                 )
+                .addMigrations(MIGRATION_6_7)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .addCallback(SiceDatabaseCallback(scope))
                 .build()

@@ -1313,10 +1313,18 @@ class AndroidDBInterface(
                         val arr = jObj.getJSONArray("encomendas")
                         for (i in 0 until arr.length()) {
                             val item = arr.getJSONObject(i)
+                            val rastreioVal = item.optString("rastreio", "")
+                            val labVal = item.optString("laboratorio", "")
+                            val rawTipo = item.optString("tipo", "").trim()
+                            val tipoVal = when {
+                                rawTipo.isNotEmpty() -> rawTipo
+                                labVal.isNotBlank() || rastreioVal.startsWith("EX-", ignoreCase = true) -> "Exame"
+                                else -> "Encomenda"
+                            }
                             encomendasList.add(com.example.data.Encomenda(
                                 id = item.optInt("id", 0),
-                                rastreio = item.optString("rastreio", ""),
-                                plataforma = item.optString("plataforma", ""),
+                                rastreio = rastreioVal,
+                                plataforma = item.optString("plataforma", "").ifBlank { labVal },
                                 bloco = item.optString("bloco", ""),
                                 apto = item.optString("apto", ""),
                                 morador = item.optString("morador", ""),
@@ -1327,7 +1335,11 @@ class AndroidDBInterface(
                                 dataEntrega = item.optString("dataEntrega", ""),
                                 horaEntrega = item.optString("horaEntrega", ""),
                                 porteiroEntrega = item.optString("porteiroEntrega", ""),
-                                assinaturaRaw = item.optString("assinaturaRaw", "")
+                                assinaturaRaw = item.optString("assinaturaRaw", ""),
+                                laboratorio = labVal,
+                                tipo = tipoVal,
+                                porteiroRecebeu = item.optString("porteiroRecebeu", ""),
+                                observacao = item.optString("observacao", "")
                             ))
                         }
                     }
@@ -1496,11 +1508,16 @@ class AndroidDBInterface(
                 val encObj = org.json.JSONObject()
                 encObj.put("id", enc.id)
                 encObj.put("rastreio", enc.rastreio)
-                encObj.put("plataforma", enc.plataforma)
+                encObj.put("plataforma", enc.plataforma.ifBlank { enc.laboratorio })
+                encObj.put("laboratorio", enc.laboratorio)
+                encObj.put("tipo", enc.tipo.ifBlank {
+                    if (enc.laboratorio.isNotBlank() || enc.rastreio.startsWith("EX-", ignoreCase = true)) "Exame" else "Encomenda"
+                })
                 encObj.put("bloco", enc.bloco)
                 encObj.put("apto", enc.apto)
                 encObj.put("morador", enc.morador)
                 encObj.put("entregador", enc.entregador)
+                encObj.put("porteiroRecebeu", enc.porteiroRecebeu)
                 encObj.put("status", enc.status)
                 encObj.put("dataEntrada", enc.dataEntrada)
                 encObj.put("horaEntrada", enc.horaEntrada)
@@ -1508,6 +1525,7 @@ class AndroidDBInterface(
                 encObj.put("horaEntrega", enc.horaEntrega)
                 encObj.put("porteiroEntrega", enc.porteiroEntrega)
                 encObj.put("assinaturaRaw", enc.assinaturaRaw)
+                encObj.put("observacao", enc.observacao)
                 arrEncomendas.put(encObj)
             }
             jObj.put("encomendas", arrEncomendas)
@@ -2016,10 +2034,18 @@ class AndroidDBInterface(
                 val arr = mergedData.getJSONArray("encomendas")
                 for (i in 0 until arr.length()) {
                     val item = arr.getJSONObject(i)
+                    val rastreioVal = item.optString("rastreio", "")
+                    val labVal = item.optString("laboratorio", "")
+                    val rawTipo = item.optString("tipo", "").trim()
+                    val tipoVal = when {
+                        rawTipo.isNotEmpty() -> rawTipo
+                        labVal.isNotBlank() || rastreioVal.startsWith("EX-", ignoreCase = true) -> "Exame"
+                        else -> "Encomenda"
+                    }
                     encomendasList.add(com.example.data.Encomenda(
                         id = item.optInt("id", 0),
-                        rastreio = item.optString("rastreio", ""),
-                        plataforma = item.optString("plataforma", ""),
+                        rastreio = rastreioVal,
+                        plataforma = item.optString("plataforma", "").ifBlank { labVal },
                         bloco = item.optString("bloco", ""),
                         apto = item.optString("apto", ""),
                         morador = item.optString("morador", ""),
@@ -2030,7 +2056,11 @@ class AndroidDBInterface(
                         dataEntrega = item.optString("dataEntrega", ""),
                         horaEntrega = item.optString("horaEntrega", ""),
                         porteiroEntrega = item.optString("porteiroEntrega", ""),
-                        assinaturaRaw = item.optString("assinaturaRaw", "")
+                        assinaturaRaw = item.optString("assinaturaRaw", ""),
+                        laboratorio = labVal,
+                        tipo = tipoVal,
+                        porteiroRecebeu = item.optString("porteiroRecebeu", ""),
+                        observacao = item.optString("observacao", "")
                     ))
                 }
             }
@@ -2210,11 +2240,14 @@ class AndroidDBInterface(
                 val c = db.rawQuery("SELECT * FROM $encTable", null)
                 val colId = getCursorCol(c, "id", "_id", "codigoId")
                 val colRastreio = getCursorCol(c, "rastreio", "codigo", "codBarras", "cod_barras", "codigoRastreio", "codigo_rastreio")
-                val colPlat = getCursorCol(c, "plataforma", "empresa", "origem", "tipo")
+                val colPlat = getCursorCol(c, "plataforma", "empresa", "origem")
+                val colLab = getCursorCol(c, "laboratorio", "lab", "clinica")
+                val colTipo = getCursorCol(c, "tipo", "categoria")
                 val colBloco = getCursorCol(c, "bloco")
                 val colApto = getCursorCol(c, "apto", "apartamento")
                 val colMorador = getCursorCol(c, "morador", "destinatario", "nome")
                 val colEntregador = getCursorCol(c, "entregador")
+                val colPortRec = getCursorCol(c, "porteiroRecebeu", "porteiro_recebeu")
                 val colStatus = getCursorCol(c, "status", "situacao")
                 val colDataEnt = getCursorCol(c, "dataEntrada", "data_entrada", "data", "criadoEm", "dataCriacao")
                 val colHoraEnt = getCursorCol(c, "horaEntrada", "hora_entrada", "hora")
@@ -2236,10 +2269,19 @@ class AndroidDBInterface(
 
                     val rastreio = if (colRastreio >= 0) c.getString(colRastreio) ?: "" else ""
                     val plat = if (colPlat >= 0) c.getString(colPlat) ?: "" else ""
+                    val lab = if (colLab >= 0) c.getString(colLab) ?: "" else ""
+                    val rawTipo = if (colTipo >= 0) c.getString(colTipo)?.trim() ?: "" else ""
+                    val tipoVal = when {
+                        rawTipo.isNotEmpty() -> rawTipo
+                        lab.isNotBlank() || rastreio.startsWith("EX-", ignoreCase = true) -> "Exame"
+                        else -> "Encomenda"
+                    }
+                    val platFinal = if (plat.isNotBlank()) plat else lab
                     val bloco = if (colBloco >= 0) c.getString(colBloco) ?: "" else ""
                     val apto = if (colApto >= 0) c.getString(colApto) ?: "" else ""
                     val morador = if (colMorador >= 0) c.getString(colMorador) ?: "" else ""
                     val entregador = if (colEntregador >= 0) c.getString(colEntregador) ?: "" else ""
+                    val portRec = if (colPortRec >= 0) c.getString(colPortRec) ?: "" else ""
                     val rawStatus = if (colStatus >= 0) c.getString(colStatus)?.trim() ?: "" else ""
                     val dtEntrRaw = if (colDataEntr >= 0) c.getString(colDataEntr)?.trim() ?: "" else ""
                     val hrEntrRaw = if (colHoraEntr >= 0) c.getString(colHoraEntr)?.trim() ?: "" else ""
@@ -2277,11 +2319,14 @@ class AndroidDBInterface(
                     val horaEntrega = hrEntrRaw
 
                     obj.put("rastreio", rastreio)
-                    obj.put("plataforma", plat)
+                    obj.put("plataforma", platFinal)
+                    obj.put("laboratorio", lab)
+                    obj.put("tipo", tipoVal)
                     obj.put("bloco", bloco)
                     obj.put("apto", apto)
                     obj.put("morador", morador)
                     obj.put("entregador", entregador)
+                    if (portRec.isNotBlank()) obj.put("porteiroRecebeu", portRec)
                     obj.put("status", statusVal)
                     obj.put("entregue", isEntregue)
                     obj.put("dataEntrada", dataEntrada)
@@ -2600,6 +2645,15 @@ class AndroidDBInterface(
                         }
                         if (existingEnc.optString("observacao", "").isBlank() && enc.optString("observacao", "").isNotBlank()) {
                             existingEnc.put("observacao", enc.optString("observacao"))
+                        }
+                        if (existingEnc.optString("laboratorio", "").isBlank() && enc.optString("laboratorio", "").isNotBlank()) {
+                            existingEnc.put("laboratorio", enc.optString("laboratorio"))
+                        }
+                        if (existingEnc.optString("tipo", "").isBlank() && enc.optString("tipo", "").isNotBlank()) {
+                            existingEnc.put("tipo", enc.optString("tipo"))
+                        }
+                        if (existingEnc.optString("porteiroRecebeu", "").isBlank() && enc.optString("porteiroRecebeu", "").isNotBlank()) {
+                            existingEnc.put("porteiroRecebeu", enc.optString("porteiroRecebeu"))
                         }
                         currEncomendas.put(matchIdx, existingEnc)
                         skipEnc++

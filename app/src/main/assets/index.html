@@ -2058,6 +2058,7 @@
                             <th>Cod.Barras</th>
                             <th style="cursor: pointer; user-select: none;" onclick="toggleSortDataHora()">Data/Hora ⇅</th>
                             <th>Plataforma</th>
+                            <th>Laboratório</th>
                             <th>Morador</th>
                             <th>Funcionário</th>
                             <th>Bloco</th>
@@ -2211,6 +2212,10 @@
                             <label>Plataforma</label>
                             <input type="text" id="crud-edit-plataforma" placeholder="Ex: Amazon, Mercado Livre" oninput="filtrarPlataformasCrud(this.value)" onfocus="filtrarPlataformasCrud(this.value)" autocomplete="off">
                             <div id="crud-edit-plataforma-dropdown" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background-color: #1e293b; color: #ffffff; border: 2px solid #f97316; border-radius: 8px; max-height: 180px; overflow-y: auto; z-index: 9999; box-shadow: 0 6px 16px rgba(0,0,0,0.3); margin-top: 4px;"></div>
+                        </div>
+                        <div class="form-group">
+                            <label>Laboratório</label>
+                            <input type="text" id="crud-edit-laboratorio" placeholder="Ex: Fleury, Lavoisier..." autocomplete="off">
                         </div>
                         <div class="form-group">
                             <label>Bloco</label>
@@ -3908,9 +3913,11 @@
                 return;
             }
             
-            const filtered = db.plataformas.filter(p => p.toLowerCase().includes(val));
+            const filtered = (db.plataformas || []).filter(p => p.toLowerCase().includes(val));
+            const filteredLabs = (db.laboratorios || []).filter(l => l.toLowerCase().includes(val) && !filtered.some(p => p.toLowerCase() === l.toLowerCase()));
+            const sugestoes = [...filtered, ...filteredLabs];
             let html = '';
-            filtered.forEach(p => {
+            sugestoes.forEach(p => {
                 html += `
                     <div style="padding: 0.6rem 0.8rem; cursor: pointer; transition: background-color 0.2s; font-weight: 500; border-bottom: 1px solid #102a45; color: #ffffff;" 
                          onmousedown="document.getElementById('filtro-plataforma-select').value='${p}'; document.getElementById('custom-datalist-plataformas-relatorio').style.display='none'; renderRelatorios();"
@@ -3920,7 +3927,7 @@
                     </div>`;
             });
             
-            if (!filtered.some(p => p.toLowerCase() === 'outra')) {
+            if (!sugestoes.some(p => p.toLowerCase() === 'outra')) {
                 if ('outra'.includes(val)) {
                     html += `
                         <div style="padding: 0.6rem 0.8rem; cursor: pointer; transition: background-color 0.2s; font-weight: 500; border-bottom: 1px solid #102a45; color: #ffffff;" 
@@ -4736,7 +4743,7 @@
             const badgeTotal = document.getElementById('badge-total-exames');
             if (!corpo) return;
 
-            const todosExames = db.encomendas.filter(e => e.tipo === 'Exame');
+            const todosExames = (db.encomendas || []).filter(e => e.tipo === 'Exame' || (e.laboratorio && String(e.laboratorio).trim() !== ''));
             if (badgeTotal) badgeTotal.textContent = todosExames.length;
 
             let lista = [...todosExames];
@@ -4843,7 +4850,7 @@
             corpo.innerHTML = '';
             
             // Somente os registros de encomendas que ainda não foram dados baixa (status === 'Recebido')
-            const pendentes = db.encomendas.filter(e => e.status === 'Recebido' && (!e.tipo || e.tipo === 'Encomenda'));
+            const pendentes = db.encomendas.filter(e => e.status === 'Recebido' && (!e.tipo || e.tipo === 'Encomenda') && !(e.laboratorio && String(e.laboratorio).trim() !== ''));
             
             // Ordenados por data decrescente em tempo real (dataEntrada desc, horaEntrada desc)
             pendentes.sort((a, b) => {
@@ -4921,7 +4928,8 @@
 
         function populateBaixasBlocos() {
             const bSel = document.getElementById('baixa-bloco-select');
-            const pendentes = db.encomendas.filter(e => e.status === 'Recebido' && (baixaFiltroTipo === 'exames' ? e.tipo === 'Exame' : (!e.tipo || e.tipo === 'Encomenda')));
+            const isExameItem = e => e.tipo === 'Exame' || (e.laboratorio && String(e.laboratorio).trim() !== '');
+            const pendentes = db.encomendas.filter(e => e.status === 'Recebido' && (baixaFiltroTipo === 'exames' ? isExameItem(e) : !isExameItem(e)));
             const blocosComPendentes = [...new Set(pendentes.map(e => e.bloco))];
             
             bSel.innerHTML = '<option value="">Escolha o Bloco</option>' +
@@ -4968,7 +4976,8 @@
             const checkAll = document.getElementById('check-all');
             if (checkAll) checkAll.checked = false;
 
-            const list = db.encomendas.filter(e => e.status === 'Recebido' && e.bloco === bloco && (baixaFiltroTipo === 'exames' ? e.tipo === 'Exame' : (!e.tipo || e.tipo === 'Encomenda')));
+            const isExameItem = e => e.tipo === 'Exame' || (e.laboratorio && String(e.laboratorio).trim() !== '');
+            const list = db.encomendas.filter(e => e.status === 'Recebido' && e.bloco === bloco && (baixaFiltroTipo === 'exames' ? isExameItem(e) : !isExameItem(e)));
 
             // Atualiza o resumo com a quantidade total de itens pendentes do bloco
             if (blocoNomeEl) blocoNomeEl.textContent = bloco || "-";
@@ -5761,7 +5770,7 @@
                 if (fBloco && e.bloco !== fBloco) return false;
                 if (fApto && (!e.apto || e.apto.toLowerCase() !== fApto)) return false;
                 if (fRastreio && (!e.rastreio || !e.rastreio.toLowerCase().startsWith(fRastreio))) return false;
-                if (fPlat && (!e.plataforma || !e.plataforma.toLowerCase().includes(fPlat))) return false;
+                if (fPlat && !(e.plataforma || '').toLowerCase().includes(fPlat) && !(e.laboratorio || '').toLowerCase().includes(fPlat)) return false;
                 return true;
             });
 
@@ -5769,7 +5778,7 @@
                 filtradosRelatoriosCache = [];
                 corpo.innerHTML = `
                     <tr>
-                        <td colspan="13" style="text-align: center; padding: 2.5rem 1rem; color: #64748b; background: #f8fafc;">
+                        <td colspan="14" style="text-align: center; padding: 2.5rem 1rem; color: #64748b; background: #f8fafc;">
                             <span style="font-size: 2rem; display: block; margin-bottom: 0.5rem;">🔍</span>
                             <div style="font-size: 1rem; font-weight: 700; color: #334155;">Nenhum registro encontrado para os filtros selecionados</div>
                             <div style="font-size: 0.85rem; color: #64748b; margin-top: 0.25rem;">
@@ -5827,6 +5836,7 @@
                     <td title="${e.rastreio || '-'}" style="max-width: 140px; word-break: break-all; font-family: monospace; font-size: 0.82rem;">${codBarrasFmt}</td>
                     <td>${e.status === 'Recebido' ? entradaFmt : (e.dataEntrega ? baixaFmt : entradaFmt)}</td>
                     <td>${e.plataforma || "-"}</td>
+                    <td>${e.laboratorio || "-"}</td>
                     <td>${moradorCol}</td>
                     <td>${funcCol}</td>
                     <td>${e.bloco || "-"}</td>
@@ -5847,7 +5857,7 @@
             if (filtrados.length > limitRelatorios) {
                 rows.push(`
                     <tr id="relatorio-load-more-row" onclick="carregarMaisRelatorios()" style="cursor: pointer;">
-                        <td colspan="13" style="text-align: center; padding: 0.9rem; background: rgba(30, 58, 138, 0.05); border-top: 1px solid rgba(59, 130, 246, 0.2);">
+                        <td colspan="14" style="text-align: center; padding: 0.9rem; background: rgba(30, 58, 138, 0.05); border-top: 1px solid rgba(59, 130, 246, 0.2);">
                             <div style="display: flex; align-items: center; justify-content: center; gap: 0.6rem; font-size: 0.85rem; color: #1e3a8a; font-weight: 600;">
                                 <span class="relatorio-spinner"></span>
                                 <span>Carregando mais registros automaticamente ao rolar... (${exibidos.length} de ${filtrados.length})</span>
@@ -5858,7 +5868,7 @@
             } else if (filtrados.length > 0) {
                 rows.push(`
                     <tr id="relatorio-fim-row">
-                        <td colspan="13" style="text-align: center; padding: 0.65rem; color: #64748b; font-size: 0.82rem; background: rgba(0, 0, 0, 0.02); font-weight: 600;">
+                        <td colspan="14" style="text-align: center; padding: 0.65rem; color: #64748b; font-size: 0.82rem; background: rgba(0, 0, 0, 0.02); font-weight: 600;">
                             ✅ Todos os ${filtrados.length} registros exibidos.
                         </td>
                     </tr>
@@ -6242,8 +6252,9 @@
                         "Quem Recebeu (Porteiro)": e.recebedor || e.porteiroEntrega || "",
                         "Quem Entregou (Entregador)": e.entregador || "",
                         "Morador/Funcionário Retirou": e.moradorRetirou || e.assinaturaRaw || "",
-                        "Tipo de Encomenda": e.tipoEncomenda || "Normal",
+                        "Tipo de Encomenda": e.tipo || e.tipoEncomenda || ((e.laboratorio && String(e.laboratorio).trim()) ? "Exame" : "Normal"),
                         "Plataforma": e.plataforma || "",
+                        "Laboratório": e.laboratorio || "",
                         "Observações": e.observacao || ""
                     };
                 });
@@ -7063,7 +7074,11 @@
                     const blocoFmt = (enc.bloco || '').trim().toUpperCase();
                     const aptoFmt = (enc.apto || enc.apartamento || '').trim();
                     const moradorFmt = formatarNomeIniciaisMaisculoMinisculo((enc.morador || enc.destinatario || '').trim());
-                    const platFmt = formatarNomeIniciaisMaisculoMinisculo((enc.plataforma || enc.empresa || '').trim());
+                    const labFmt = formatarNomeIniciaisMaisculoMinisculo((enc.laboratorio || enc.lab || '').trim());
+                    const platFmt = formatarNomeIniciaisMaisculoMinisculo((enc.plataforma || enc.empresa || labFmt || '').trim());
+                    const tipoRaw = (enc.tipo || '').trim();
+                    const tipoVal = tipoRaw || ((labFmt || rastreioFmt.startsWith('EX-')) ? 'Exame' : 'Encomenda');
+                    const portRecVal = (enc.porteiroRecebeu || enc.porteiro || '').trim();
 
                     const stEnc = (enc.status || '').toString().trim().toLowerCase();
                     const dtEntrIso = toIsoDateJs(enc.dataEntrega || enc.dataBaixa || '');
@@ -7096,12 +7111,15 @@
                         maxId++;
                         const novoItem = {
                             id: maxId,
+                            tipo: tipoVal,
+                            laboratorio: labFmt,
                             rastreio: enc.rastreio || enc.codigo || enc.codBarras || '',
                             plataforma: platFmt,
                             bloco: blocoFmt,
                             apto: aptoFmt,
                             morador: moradorFmt,
                             entregador: formatarNomeIniciaisMaisculoMinisculo(enc.entregador || ''),
+                            porteiroRecebeu: portRecVal,
                             status: incomingComBaixa ? 'Entregue' : 'Recebido',
                             entregue: incomingComBaixa,
                             dataEntrada: dataEnt,
@@ -7117,6 +7135,12 @@
                             db.plataformas.push(novoItem.plataforma);
                             report.plataformas.adicionadas++;
                             report.totalAdicionados++;
+                        }
+                        if (novoItem.laboratorio) {
+                            if (!db.laboratorios) db.laboratorios = [];
+                            if (!db.laboratorios.some(l => norm(l) === norm(novoItem.laboratorio))) {
+                                db.laboratorios.push(novoItem.laboratorio);
+                            }
                         }
 
                         db.encomendas.push(novoItem);
@@ -7139,6 +7163,9 @@
                             if (portVal) existingEnc.porteiroEntrega = portVal;
                             if (assVal) existingEnc.assinaturaRaw = assVal;
                             if (obsVal) existingEnc.observacao = obsVal;
+                            if (labFmt) existingEnc.laboratorio = labFmt;
+                            if (tipoVal) existingEnc.tipo = tipoVal;
+                            if (portRecVal) existingEnc.porteiroRecebeu = portRecVal;
 
                             report.encomendas.substituidasBaixa = (report.encomendas.substituidasBaixa || 0) + 1;
                             report.encomendas.adicionadas++;
@@ -7150,6 +7177,9 @@
                             if (!existingEnc.assinaturaRaw && assVal) existingEnc.assinaturaRaw = assVal;
                             if (!existingEnc.porteiroEntrega && portVal) existingEnc.porteiroEntrega = portVal;
                             if (!existingEnc.observacao && obsVal) existingEnc.observacao = obsVal;
+                            if (!existingEnc.laboratorio && labFmt) existingEnc.laboratorio = labFmt;
+                            if (!existingEnc.tipo && tipoVal) existingEnc.tipo = tipoVal;
+                            if (!existingEnc.porteiroRecebeu && portRecVal) existingEnc.porteiroRecebeu = portRecVal;
                             if (!existingEnc.moradorRetirou && enc.moradorRetirou) existingEnc.moradorRetirou = enc.moradorRetirou;
                             report.encomendas.ignoradas++;
                             report.totalIgnorados++;
@@ -10225,7 +10255,7 @@ function doGet(e) {
                     if (fBloco && e.bloco !== fBloco) return false; 
                     if (fApto && (!e.apto || e.apto.toLowerCase() !== fApto)) return false; 
                     if (fRastreio && (!e.rastreio || !e.rastreio.toLowerCase().startsWith(fRastreio))) return false;
-                    if (fPlat && (!e.plataforma || !e.plataforma.toLowerCase().includes(fPlat))) return false;
+                    if (fPlat && !(e.plataforma || '').toLowerCase().includes(fPlat) && !(e.laboratorio || '').toLowerCase().includes(fPlat)) return false;
                     return true;
                 });
             }
@@ -10242,7 +10272,7 @@ function doGet(e) {
 
             if (listaDados.length === 0) return alert("Nenhum dado encontrado para exportar com os filtros selecionados.");
 
-            const cabecalho = ["Cod.Barras", "Status", "Data_Entrada", "Hora_Entrada", "Data_Entrega", "Hora_Entrega", "Plataforma", "Morador", "Funcionario", "Bloco", "Apto", "Entregador", "Porteiro_Baixa", "Assinatura_Recebedor", "Observacao"];
+            const cabecalho = ["Cod.Barras", "Status", "Data_Entrada", "Hora_Entrada", "Data_Entrega", "Hora_Entrega", "Plataforma", "Laboratorio", "Morador", "Funcionario", "Bloco", "Apto", "Entregador", "Porteiro_Baixa", "Assinatura_Recebedor", "Observacao"];
             
             let txt = cabecalho.join(";") + "\n";
             listaDados.forEach(e => {
@@ -10260,6 +10290,7 @@ function doGet(e) {
                     entregaData,
                     e.horaEntrega || "",
                     e.plataforma || "",
+                    e.laboratorio || "",
                     moradorVal,
                     funcVal,
                     e.bloco || "",
@@ -10315,7 +10346,7 @@ function doGet(e) {
                     if (fBloco && e.bloco !== fBloco) return false; 
                     if (fApto && (!e.apto || e.apto.toLowerCase() !== fApto)) return false; 
                     if (fRastreio && (!e.rastreio || !e.rastreio.toLowerCase().startsWith(fRastreio))) return false;
-                    if (fPlat && (!e.plataforma || !e.plataforma.toLowerCase().includes(fPlat))) return false;
+                    if (fPlat && !(e.plataforma || '').toLowerCase().includes(fPlat) && !(e.laboratorio || '').toLowerCase().includes(fPlat)) return false;
                     return true;
                 });
             }
@@ -10338,6 +10369,7 @@ function doGet(e) {
                 { id: 'data_hora_entrada', titulo: 'Data/Hora Entrada' },
                 { id: 'data_hora_entrega', titulo: 'Data/Hora Entrega' },
                 { id: 'plataforma', titulo: 'Plataforma' },
+                { id: 'laboratorio', titulo: 'Laboratório' },
                 { id: 'morador', titulo: 'Morador' },
                 { id: 'funcionario', titulo: 'Funcionário' },
                 { id: 'bloco', titulo: 'Bloco' },
@@ -10385,6 +10417,7 @@ function doGet(e) {
                     data_hora_entrada: entradaFmt,
                     data_hora_entrega: entregaFmt,
                     plataforma: String(e.plataforma || '-').trim(),
+                    laboratorio: String(e.laboratorio || '-').trim(),
                     morador: isCentral ? '---' : String(e.morador || '-').replace(/[\r\n]+/g, ' ').trim(),
                     funcionario: isCentral ? String(e.morador || '-').replace(/[\r\n]+/g, ' ').trim() : (isEncFunc ? String(e.recebedor || e.moradorRetirou || '-').replace(/[\r\n]+/g, ' ').trim() : '---'),
                     bloco: String(e.bloco || '-').trim(),
@@ -10415,8 +10448,8 @@ function doGet(e) {
             });
 
             // Espaço total disponível em A4 Paisagem (841.89pt - 24pt margens = 817.89pt)
-            // Colunas de largura fixa somam 364pt (cod_barras: 64, datas: 74+74, plat: 48, bloco: 30, apto: 28, port: 46)
-            // Sobram 454pt para as 5 colunas auto-ajustadas
+            // Colunas de largura fixa somam 410pt (cod_barras: 64, datas: 74+74, plat: 48, lab: 46, bloco: 30, apto: 28, port: 46)
+            // Sobram 408pt para as 5 colunas auto-ajustadas
             const pMorador = Math.max(14, maxLen.morador);
             const pFunc = Math.max(10, maxLen.funcionario);
             const pEntreg = Math.max(10, maxLen.entregador);
@@ -10424,12 +10457,12 @@ function doGet(e) {
             const pObs = Math.max(12, maxLen.observacao);
 
             const somaPesos = pMorador + pFunc + pEntreg + pAssinatura + pObs;
-            const espacoAutoDisponivel = 454;
+            const espacoAutoDisponivel = 408;
 
-            const wMorador = Math.max(62, Math.round((pMorador / somaPesos) * espacoAutoDisponivel));
-            const wFunc = Math.max(46, Math.round((pFunc / somaPesos) * espacoAutoDisponivel));
-            const wEntreg = Math.max(52, Math.round((pEntreg / somaPesos) * espacoAutoDisponivel));
-            const wObs = Math.max(64, Math.round((pObs / somaPesos) * espacoAutoDisponivel));
+            const wMorador = Math.max(58, Math.round((pMorador / somaPesos) * espacoAutoDisponivel));
+            const wFunc = Math.max(42, Math.round((pFunc / somaPesos) * espacoAutoDisponivel));
+            const wEntreg = Math.max(48, Math.round((pEntreg / somaPesos) * espacoAutoDisponivel));
+            const wObs = Math.max(58, Math.round((pObs / somaPesos) * espacoAutoDisponivel));
             const wAssinatura = espacoAutoDisponivel - (wMorador + wFunc + wEntreg + wObs);
 
             const hoje = new Date();
@@ -10438,7 +10471,7 @@ function doGet(e) {
             const tituloRelatorio = "CONDOMINIO CHACARA ANALIA FRANCO - RELATORIO DE ENCOMENDAS";
             const subtituloRelatorio = `Data: ${dataFmt} ${horaFmt} | Total de Registros: ${linhasProcessadas.length}`;
 
-            // GERAÇÃO DIRETA VIA JSPDF (Modo Paisagem, colunas auto-ajustadas, linhas estreitas e tudo negrito)
+            // GERAÇÃO DIRETA VIA JSPDF (Modo Paisagem, colunas auto-ajustadas para caber em folha A4, tudo negrito)
             const jsPdfConstructor = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : (typeof jsPDF !== 'undefined' ? jsPDF : null);
 
             if (jsPdfConstructor) {
@@ -10448,6 +10481,123 @@ function doGet(e) {
                         unit: 'pt',
                         format: 'a4'
                     });
+
+                    const pageWidth = doc.internal.pageSize.getWidth(); // ~841.89pt em A4 paisagem
+                    const marginH = 12;
+                    const maxTableWidth = Math.floor((pageWidth - (marginH * 2)) * 100) / 100; // ~817.89pt
+
+                    // Mede a largura real em pontos (pt) de cada coluna para ajuste automático em folha A4
+                    const widthSpecs = {
+                        cod_barras:       { min: 46, max: 66,  weight: 0.7 },
+                        data_hora_entrada:{ min: 64, max: 74,  weight: 0.8 },
+                        data_hora_entrega:{ min: 64, max: 74,  weight: 0.8 },
+                        plataforma:       { min: 38, max: 54,  weight: 0.8 },
+                        laboratorio:      { min: 38, max: 54,  weight: 0.8 },
+                        morador:          { min: 52, max: 115, weight: 1.1 },
+                        funcionario:      { min: 38, max: 90,  weight: 1.0 },
+                        bloco:            { min: 24, max: 32,  weight: 0.4 },
+                        apto:             { min: 22, max: 30,  weight: 0.4 },
+                        entregador:       { min: 40, max: 90,  weight: 1.0 },
+                        porteiro:         { min: 34, max: 54,  weight: 0.8 },
+                        assinatura:       { min: 96, max: 245, weight: 1.75 },
+                        observacao:       { min: 42, max: 105, weight: 1.0 }
+                    };
+
+                    const widthCache = new Map();
+                    const measureTextCached = (txt, sizePt) => {
+                        const s = String(txt || '');
+                        if (!s) return 0;
+                        const key = sizePt + '|' + s;
+                        let w = widthCache.get(key);
+                        if (w === undefined) {
+                            doc.setFontSize(sizePt);
+                            w = doc.getTextWidth(s);
+                            if (widthCache.size < 4000) widthCache.set(key, w);
+                        }
+                        return w;
+                    };
+
+                    doc.setFont("helvetica", "bold");
+                    const idealWidths = {};
+                    colunasDef.forEach(col => {
+                        const spec = widthSpecs[col.id] || { min: 36, max: 90, weight: 1.0 };
+                        const headerW = measureTextCached(col.titulo, 7.0) + 4.8;
+                        let maxDataW = headerW;
+                        // Seleciona rapidamente os maiores candidatos por comprimento de caracteres + amostra
+                        let longestLen = 0;
+                        for (let i = 0; i < linhasProcessadas.length; i++) {
+                            const val = String(linhasProcessadas[i][col.id] || '');
+                            if (val.length > longestLen) longestLen = val.length;
+                        }
+                        const minCandidateLen = Math.max(1, longestLen - 6);
+                        for (let i = 0; i < linhasProcessadas.length; i++) {
+                            const val = String(linhasProcessadas[i][col.id] || '');
+                            if (val.length >= minCandidateLen || i < 30) {
+                                const w = measureTextCached(val, 6.5) + 4.8;
+                                if (w > maxDataW) maxDataW = w;
+                            }
+                        }
+                        idealWidths[col.id] = Math.max(spec.min, Math.min(spec.max, Math.ceil(maxDataW)));
+                    });
+
+                    const colWidths = {};
+                    let sumMin = 0;
+                    let sumIdeal = 0;
+                    colunasDef.forEach(col => {
+                        sumMin += widthSpecs[col.id].min;
+                        sumIdeal += idealWidths[col.id];
+                    });
+
+                    if (sumIdeal <= maxTableWidth) {
+                        // Cabe confortavelmente: aplica larguras ideais e distribui folga priorizando Assinatura/QR
+                        colunasDef.forEach(col => { colWidths[col.id] = idealWidths[col.id]; });
+                        const slack = maxTableWidth - sumIdeal;
+                        if (slack > 0) {
+                            const flexIds = ['assinatura', 'morador', 'entregador', 'observacao', 'funcionario'];
+                            const slackWeights = { assinatura: 0.48, morador: 0.22, entregador: 0.12, observacao: 0.10, funcionario: 0.08 };
+                            let added = 0;
+                            flexIds.forEach((id, idx) => {
+                                if (idx === flexIds.length - 1) {
+                                    colWidths[id] = Math.round((colWidths[id] + (slack - added)) * 100) / 100;
+                                } else {
+                                    const extra = Math.floor((slack * slackWeights[id]) * 100) / 100;
+                                    colWidths[id] = Math.round((colWidths[id] + extra) * 100) / 100;
+                                    added += extra;
+                                }
+                            });
+                        }
+                    } else {
+                        // Conteúdo largo: distribui orçamento exato acima dos mínimos com prioridade para Assinatura/QR
+                        const budget = Math.max(0, maxTableWidth - sumMin);
+                        let weightedNeedTotal = 0;
+                        const weightedNeeds = {};
+                        colunasDef.forEach(col => {
+                            const spec = widthSpecs[col.id];
+                            const need = Math.max(0, idealWidths[col.id] - spec.min) * spec.weight;
+                            weightedNeeds[col.id] = need;
+                            weightedNeedTotal += need;
+                        });
+
+                        let usedWidth = 0;
+                        colunasDef.forEach((col, idx) => {
+                            const spec = widthSpecs[col.id];
+                            if (idx === colunasDef.length - 1) {
+                                colWidths[col.id] = Math.max(spec.min, Math.round((maxTableWidth - usedWidth) * 100) / 100);
+                            } else {
+                                const share = weightedNeedTotal > 0 ? (budget * (weightedNeeds[col.id] / weightedNeedTotal)) : 0;
+                                const w = Math.round((spec.min + share) * 100) / 100;
+                                colWidths[col.id] = w;
+                                usedWidth += w;
+                            }
+                        });
+
+                        // Ajuste fino final para garantir soma exatamente igual a maxTableWidth (folha A4)
+                        const sumFinal = colunasDef.reduce((acc, col) => acc + colWidths[col.id], 0);
+                        const diff = Math.round((maxTableWidth - sumFinal) * 100) / 100;
+                        if (Math.abs(diff) > 0.01) {
+                            colWidths.assinatura = Math.max(widthSpecs.assinatura.min, Math.round((colWidths.assinatura + diff) * 100) / 100);
+                        }
+                    }
 
                     // Cabeçalho institucional
                     doc.setFontSize(10.5);
@@ -10481,7 +10631,8 @@ function doGet(e) {
                         columns: tableColumns,
                         body: tableRows,
                         startY: 42,
-                        margin: { top: 38, right: 12, bottom: 20, left: 12 },
+                        tableWidth: maxTableWidth,
+                        margin: { top: 38, right: marginH, bottom: 20, left: marginH },
                         theme: 'grid',
                         styles: {
                             fontSize: 6.5,
@@ -10498,23 +10649,24 @@ function doGet(e) {
                             fillColor: [107, 114, 128], // Cor cinza #6b7280 profissional
                             textColor: [255, 255, 255],
                             fontStyle: 'bold',
-                            fontSize: 7.0,
+                            fontSize: 6.8,
                             cellPadding: { top: 1.8, right: 1.2, bottom: 1.8, left: 1.2 },
                             halign: 'left'
                         },
                         columnStyles: {
-                            cod_barras: { cellWidth: 64 },
-                            data_hora_entrada: { cellWidth: 74, halign: 'center' },
-                            data_hora_entrega: { cellWidth: 74, halign: 'center' },
-                            plataforma: { cellWidth: 48 },
-                            morador: { cellWidth: wMorador },
-                            funcionario: { cellWidth: wFunc },
-                            bloco: { cellWidth: 30, halign: 'center' },
-                            apto: { cellWidth: 28, halign: 'center' },
-                            entregador: { cellWidth: wEntreg },
-                            porteiro: { cellWidth: 46 },
-                            assinatura: { cellWidth: wAssinatura },
-                            observacao: { cellWidth: wObs }
+                            cod_barras: { cellWidth: colWidths.cod_barras },
+                            data_hora_entrada: { cellWidth: colWidths.data_hora_entrada, halign: 'center' },
+                            data_hora_entrega: { cellWidth: colWidths.data_hora_entrega, halign: 'center' },
+                            plataforma: { cellWidth: colWidths.plataforma },
+                            laboratorio: { cellWidth: colWidths.laboratorio },
+                            morador: { cellWidth: colWidths.morador },
+                            funcionario: { cellWidth: colWidths.funcionario },
+                            bloco: { cellWidth: colWidths.bloco, halign: 'center' },
+                            apto: { cellWidth: colWidths.apto, halign: 'center' },
+                            entregador: { cellWidth: colWidths.entregador },
+                            porteiro: { cellWidth: colWidths.porteiro },
+                            assinatura: { cellWidth: colWidths.assinatura },
+                            observacao: { cellWidth: colWidths.observacao }
                         },
                         didParseCell: function(data) {
                             if (data.row.raw && data.row.raw._isSpacer) {
@@ -10529,6 +10681,14 @@ function doGet(e) {
                                     data.cell.styles.textColor = [220, 38, 38]; // Vermelho e negrito para pendentes
                                 } else {
                                     data.cell.styles.textColor = [15, 23, 42]; // Preto escuro e negrito
+                                }
+                                if (data.section === 'body' && data.column.dataKey === 'assinatura') {
+                                    const rawTxt = Array.isArray(data.cell.text) ? data.cell.text.join(' ') : String(data.cell.text || '');
+                                    const avail = (colWidths.assinatura || 100) - 3;
+                                    const textW = measureTextCached(rawTxt, 6.5);
+                                    if (textW > avail && textW <= avail * 1.22) {
+                                        data.cell.styles.fontSize = 5.6;
+                                    }
                                 }
                             }
                         },
@@ -10565,13 +10725,14 @@ function doGet(e) {
             }
 
             let html = `
-                <div style="font-family: 'Arial Narrow', Arial, sans-serif; font-size: 7.5pt; font-weight: bold; width: 100%;">
+                <style>@page { size: A4 landscape; margin: 6mm; }</style>
+                <div style="font-family: 'Arial Narrow', Arial, sans-serif; font-size: 7.5pt; font-weight: bold; width: 100%; max-width: 100%;">
                     <div style="font-weight: bold; font-size: 10pt; margin-bottom: 2px;">${tituloRelatorio}</div>
                     <div style="font-size: 8pt; font-weight: bold; margin-bottom: 4px;">${subtituloRelatorio}</div>
-                    <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                    <table style="width: 100%; border-collapse: collapse; table-layout: auto;">
                         <thead>
                             <tr>
-                                ${colunasDef.map(c => `<th style="font-family: 'Arial Narrow', Arial, sans-serif; font-size: 7.5pt; border: 1px solid #333; padding: 1px 2px; background: #6b7280; color: #ffffff; font-weight: bold; white-space: nowrap; text-align: left;">${c.titulo}</th>`).join('')}
+                                ${colunasDef.map(c => `<th style="font-family: 'Arial Narrow', Arial, sans-serif; font-size: 7pt; border: 1px solid #333; padding: 2px 3px; background: #6b7280; color: #ffffff; font-weight: bold; text-align: left; word-break: break-word;">${c.titulo}</th>`).join('')}
                             </tr>
                         </thead>
                         <tbody>
@@ -10587,13 +10748,15 @@ function doGet(e) {
 
                                     const isPendente = row._isPendente;
                                     const trStyle = isPendente ? 'color: red; font-weight: bold;' : 'font-weight: bold;';
-                                    const tdStyle = isPendente 
-                                        ? 'font-family: \'Arial Narrow\', Arial, sans-serif; font-size: 7pt; font-weight: bold; border: 1px solid #333; padding: 1px 2px; white-space: nowrap; line-height: 1.0; color: red;'
-                                        : 'font-family: \'Arial Narrow\', Arial, sans-serif; font-size: 7pt; font-weight: bold; border: 1px solid #333; padding: 1px 2px; white-space: nowrap; line-height: 1.0; color: #000;';
+                                    const tdBase = 'font-family: \'Arial Narrow\', Arial, sans-serif; font-size: 6.8pt; font-weight: bold; border: 1px solid #333; padding: 1.5px 2.5px; line-height: 1.1; overflow-wrap: anywhere; word-break: break-word;';
+                                    const tdColor = isPendente ? 'color: red;' : 'color: #000;';
 
                                     htmlRows += `
                                         <tr style="${trStyle}">
-                                            ${colunasDef.map(c => `<td style="${tdStyle}">${row[c.id] || ''}</td>`).join('')}
+                                            ${colunasDef.map(c => {
+                                                const extra = c.id === 'assinatura' ? 'min-width: 110px;' : '';
+                                                return `<td style="${tdBase} ${tdColor} ${extra}">${row[c.id] || ''}</td>`;
+                                            }).join('')}
                                         </tr>
                                     `;
                                 });
@@ -11375,6 +11538,8 @@ function doGet(e) {
                     const rInput = document.getElementById('crud-edit-rastreio');
                     if (rInput) rInput.value = item.rastreio || "";
                     document.getElementById('crud-edit-plataforma').value = item.plataforma || "";
+                    const labInput = document.getElementById('crud-edit-laboratorio');
+                    if (labInput) labInput.value = item.laboratorio || "";
                     document.getElementById('crud-edit-bloco').value = item.bloco || "";
                     document.getElementById('crud-edit-apto').value = item.apto || "";
                     
@@ -11433,12 +11598,21 @@ function doGet(e) {
 
             const rForm = document.getElementById('crud-edit-rastreio') ? document.getElementById('crud-edit-rastreio').value.trim() : "";
             const pForm = document.getElementById('crud-edit-plataforma').value.trim();
+            const lFormRaw = document.getElementById('crud-edit-laboratorio') ? document.getElementById('crud-edit-laboratorio').value.trim() : "";
+            const lForm = lFormRaw ? formatarNomeIniciaisMaisculoMinisculo(lFormRaw) : "";
             if (pForm) {
                 const nomeFormatado = formatarNomeIniciaisMaisculoMinisculo(pForm);
                 if (!db.plataformas) db.plataformas = [];
                 if (!db.plataformas.some(plat => plat.toLowerCase() === nomeFormatado.toLowerCase())) {
                     db.plataformas.push(nomeFormatado);
                     populatePlataformasDropdown();
+                }
+            }
+            if (lForm) {
+                if (!db.laboratorios) db.laboratorios = [];
+                if (!db.laboratorios.some(lab => lab.toLowerCase() === lForm.toLowerCase())) {
+                    db.laboratorios.push(lForm);
+                    if (typeof populateLaboratoriosDropdown === 'function') populateLaboratoriosDropdown();
                 }
             }
             const bForm = document.getElementById('crud-edit-bloco').value.trim().toUpperCase();
@@ -11456,6 +11630,10 @@ function doGet(e) {
 
                 db.encomendas[idx].rastreio = rForm;
                 db.encomendas[idx].plataforma = pForm;
+                db.encomendas[idx].laboratorio = lForm;
+                if (lForm) {
+                    db.encomendas[idx].tipo = 'Exame';
+                }
                 db.encomendas[idx].bloco = bForm;
                 db.encomendas[idx].apto = aForm;
                 db.encomendas[idx].morador = mForm;
@@ -11491,6 +11669,8 @@ function doGet(e) {
                 renderRelatorios();
                 renderDashboard();
                 renderEntradasRecentes();
+                if (typeof renderTabelaExames === 'function') renderTabelaExames();
+                if (typeof populateBaixasBlocos === 'function') populateBaixasBlocos();
             }
             const dropdown = document.getElementById('crud-edit-plataforma-dropdown');
             if (dropdown) dropdown.style.display = 'none';
