@@ -214,6 +214,10 @@ fun SiceWebViewContainer() {
     var scanTarget by remember { mutableStateOf("entrada") }
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
     var reloadKey by remember { mutableStateOf(0) }
+    var isActivityForeground by remember { mutableStateOf(true) }
+    var pendingRendererReload by remember { mutableStateOf(false) }
+    var lastRenderCrashTime by remember { mutableStateOf(0L) }
+    var consecutiveCrashCount by remember { mutableStateOf(0) }
     
     // Back navigation handling
     BackHandler(enabled = true) {
@@ -221,7 +225,10 @@ fun SiceWebViewContainer() {
             isScanning = false
         } else {
             webViewInstance?.post {
-                webViewInstance?.loadUrl("javascript:(function(){ if(typeof solicitarSairDoApp === 'function') solicitarSairDoApp(); else if(window.history.length > 1) window.history.back(); })()")
+                webViewInstance?.evaluateJavascript(
+                    "if(typeof solicitarSairDoApp === 'function') solicitarSairDoApp(); else if(window.history.length > 1) window.history.back();",
+                    null
+                )
             }
         }
     }
@@ -231,22 +238,34 @@ fun SiceWebViewContainer() {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
+                    isActivityForeground = false
                     webViewInstance?.onPause()
                 }
                 Lifecycle.Event.ON_RESUME -> {
+                    isActivityForeground = true
                     webViewInstance?.onResume()
+                    if (pendingRendererReload) {
+                        pendingRendererReload = false
+                        reloadKey++
+                    }
                 }
                 Lifecycle.Event.ON_STOP -> {
+                    isActivityForeground = false
                     if (isScanning) {
                         isScanning = false
                     }
                 }
                 Lifecycle.Event.ON_DESTROY -> {
-                    try {
-                        webViewInstance?.destroy()
-                    } catch (e: Exception) {
-                        e.printStackTrace()
+                    webViewInstance?.let { wv ->
+                        try {
+                            wv.stopLoading()
+                            (wv.parent as? ViewGroup)?.removeView(wv)
+                            wv.destroy()
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
                     }
+                    webViewInstance = null
                 }
                 else -> {}
             }
@@ -281,10 +300,7 @@ fun SiceWebViewContainer() {
             AndroidView(
                 factory = { context ->
                     val activityContext = findActivity(context) ?: context
-                    
-                    // Search and clean vestigial temporary files from uninstalled versions while preserving active database
-                    cleanLegacyTracesAndSanitizeStorage(activityContext)
-                    
+
                     object : WebView(activityContext) {
                         override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo?): android.view.inputmethod.InputConnection? {
                             val ic = super.onCreateInputConnection(outAttrs) ?: return null
@@ -326,6 +342,9 @@ fun SiceWebViewContainer() {
                         )
                         isVerticalScrollBarEnabled = true
                         isHorizontalScrollBarEnabled = false
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                            setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+                        }
                         
                         // Configure persistent DOM databases & compatibility settings
                         settings.apply {
@@ -504,18 +523,37 @@ fun SiceWebViewContainer() {
                             }
 
                             override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
-                                try {
-                                    view?.let { wv ->
-                                        val parent = wv.parent as? ViewGroup
-                                        parent?.removeView(wv)
-                                        wv.destroy()
-                                    }
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
                                 val act = findActivity(context)
                                 act?.runOnUiThread {
-                                    reloadKey++
+                                    try {
+                                        view?.let { wv ->
+                                            val parent = wv.parent as? ViewGroup
+                                            parent?.removeView(wv)
+                                            wv.destroy()
+                                        }
+                                    } catch (e: Exception) {
+                                        e.printStackTrace()
+                                    }
+                                    if (webViewInstance === view) {
+                                        webViewInstance = null
+                                    }
+                                    val now = android.os.SystemClock.elapsedRealtime()
+                                    if (now - lastRenderCrashTime < 8000L) {
+                                        consecutiveCrashCount++
+                                    } else {
+                                        consecutiveCrashCount = 1
+                                    }
+                                    lastRenderCrashTime = now
+
+                                    if (consecutiveCrashCount <= 3) {
+                                        if (isActivityForeground) {
+                                            reloadKey++
+                                        } else {
+                                            pendingRendererReload = true
+                                        }
+                                    } else {
+                                        pendingRendererReload = true
+                                    }
                                 }
                                 return true
                             }
@@ -769,7 +807,7 @@ class AndroidShareInterface(private val context: Context) {
             for (i in 0 until maxPages) {
                 val page = renderer.openPage(i)
                 try {
-                    val targetWidth = 1120
+                    val targetWidth = 840
                     val targetHeight = maxOf(1, (targetWidth.toFloat() * page.height / maxOf(1, page.width)).toInt())
                     val bitmap = android.graphics.Bitmap.createBitmap(
                         targetWidth,
@@ -780,9 +818,9 @@ class AndroidShareInterface(private val context: Context) {
                         bitmap.eraseColor(android.graphics.Color.WHITE)
                         page.render(bitmap, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         val out = java.io.ByteArrayOutputStream()
-                        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, out)
                         val b64 = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
-                        pagesJson.put("data:image/png;base64,$b64")
+                        pagesJson.put("data:image/jpeg;base64,$b64")
                     } finally {
                         bitmap.recycle()
                     }

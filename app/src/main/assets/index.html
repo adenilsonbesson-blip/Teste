@@ -60,7 +60,7 @@
 
         main { flex: 1; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; background-color: var(--bg-main); touch-action: pan-y; }
         header { background: #1e293b; padding: 0.75rem 1.25rem; border-bottom: 2px solid #f97316; display: flex; justify-content: space-between; align-items: center; color: #ffffff; position: sticky; top: 0; z-index: 500; }
-        .user-badge { background: rgba(15, 23, 42, 0.8); padding: 0.45rem 0.9rem; border-radius: 2rem; font-size: 0.78rem; font-weight: 700; color: #ffffff; border: 1px solid #fdba74; backdrop-filter: blur(4px); box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+        .user-badge { background: rgba(15, 23, 42, 0.9); padding: 0.45rem 0.9rem; border-radius: 2rem; font-size: 0.78rem; font-weight: 700; color: #ffffff; border: 1px solid #fdba74; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
         .content-section { padding: 1.5rem; display: none; animation: fadeIn 0.3s ease-out; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
         .content-section.active { display: block; }
@@ -493,8 +493,7 @@
             position: fixed;
             top: 0; left: 0;
             width: 100%; height: 100%;
-            background: rgba(15, 23, 42, 0.8);
-            backdrop-filter: blur(6px);
+            background: rgba(15, 23, 42, 0.84);
             z-index: 3000;
             box-sizing: border-box;
             padding: 1rem;
@@ -2330,7 +2329,7 @@
     </div>
 
     <!-- MODAL UNIVERSAL DE FEEDBACK FORMATADO EM CARDS COLORIDOS (VERDE, AMARELO, VERMELHO) -->
-    <div id="modal-card-sucesso" class="modal" style="display:none; z-index: 999999; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(4px);">
+    <div id="modal-card-sucesso" class="modal" style="display:none; z-index: 999999; background: rgba(15, 23, 42, 0.82);">
         <div id="card-sucesso-container" class="modal-content" style="max-width: 440px; border-radius: 16px; border: 2px solid #10b981; background: #ffffff; text-align: left; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); overflow: hidden; padding: 0;">
             <div id="card-sucesso-header" style="background: linear-gradient(135deg, #059669 0%, #10b981 100%); padding: 1.25rem; color: #ffffff; display: flex; align-items: center; justify-content: space-between;">
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -6594,7 +6593,7 @@
             container.id = 'modal-relatorio-importacao';
             container.style.cssText = `
                 position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-                background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(6px);
+                background: rgba(15, 23, 42, 0.85);
                 display: flex; justify-content: center; align-items: center;
                 z-index: 100000; padding: 1rem; box-sizing: border-box;
             `;
