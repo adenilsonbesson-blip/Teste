@@ -2046,7 +2046,6 @@
                 </div>
                 <div style="display: flex; gap: 0.5rem; justify-content: space-between; width: 100%;">
                     <button type="button" id="btn-export-tudo" class="btn-success" style="flex: 1; display: inline-flex; justify-content: center; align-items: center; padding: 0.6rem 0.5rem; font-size: 0.85rem;" onclick="exportarRelatorioPdf(false)">📤 Exportar (.PDF)</button>
-                    <button type="button" id="btn-export-excel" class="btn-success" style="flex: 1; display: inline-flex; justify-content: center; align-items: center; padding: 0.6rem 0.5rem; font-size: 0.85rem; background-color: #ea580c;" onclick="exportarRelatorioExcel()">📊 Exportar (CSV)</button>
                 </div>
             </div>
 
@@ -5894,7 +5893,6 @@
 
         function atualizarBotoesRelatorio() {
             const expTudo = document.getElementById('btn-export-tudo');
-            const expExcel = document.getElementById('btn-export-excel');
             const totalSel = (idsSelecaoRelatorio || []).length;
             const totalBanco = (db.encomendas || []).length;
             const masterCheck = document.getElementById('check-all-relatorio');
@@ -5909,11 +5907,6 @@
                 expTudo.innerHTML = totalSel > 0 
                     ? `📤 Exportar (.PDF) (${totalSel})` 
                     : `📤 Exportar (.PDF) (${filtradosCount})`;
-            }
-            if (expExcel) {
-                expExcel.innerHTML = totalSel > 0 
-                    ? `📊 Exportar (CSV) (${totalSel})` 
-                    : `📊 Exportar (CSV) (${filtradosCount})`;
             }
             
             document.querySelectorAll('.row-action-btns').forEach(cell => {

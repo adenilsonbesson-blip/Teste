@@ -689,20 +689,10 @@ fun SiceWebViewContainer() {
                     }
                 },
                 dismissButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(
-                            onClick = {
-                                AppUpdateChecker.markUpdateCompleted(composeContext, apkInfo.updateKey)
-                                showUpdateDialog = false
-                            }
-                        ) {
-                            Text("Já atualizei")
-                        }
-                        TextButton(
-                            onClick = { showUpdateDialog = false }
-                        ) {
-                            Text("Depois")
-                        }
+                    TextButton(
+                        onClick = { showUpdateDialog = false }
+                    ) {
+                        Text("Depois")
                     }
                 }
             )
