@@ -4396,8 +4396,25 @@
             e.preventDefault();
             
             const rastreioVal = document.getElementById('enc-rastreio').value.trim();
-            if (rastreioVal) {
-                const jaExiste = db.encomendas.find(enc => enc.rastreio && enc.rastreio.trim().toUpperCase() === rastreioVal.toUpperCase());
+            const volInput = document.getElementById('enc-volume');
+            const volumeQtd = Math.max(1, parseInt(volInput ? volInput.value : '1', 10) || 1);
+
+            const rastreiosParaRegistrar = [];
+            if (volumeQtd > 1) {
+                for (let i = 1; i <= volumeQtd; i++) {
+                    rastreiosParaRegistrar.push(rastreioVal ? `${rastreioVal} /${i}` : `/${i}`);
+                }
+            } else {
+                rastreiosParaRegistrar.push(rastreioVal);
+            }
+
+            const codigosParaChecar = rastreiosParaRegistrar
+                .map(c => c.trim().toUpperCase())
+                .filter(Boolean);
+            if (codigosParaChecar.length > 0) {
+                const jaExiste = db.encomendas.find(enc =>
+                    enc.rastreio && codigosParaChecar.includes(enc.rastreio.trim().toUpperCase())
+                );
                 if (jaExiste) {
                     emitirBipErro();
                     exibirCardMensagem({
@@ -4408,7 +4425,7 @@
                         conteudoHtml: `
                             <div style="font-size: 0.95rem; font-weight: 600; line-height: 1.6;">
                                 <p style="margin: 0 0 0.6rem 0; font-size: 1rem; color: #92400e;">
-                                    O código de rastreio <strong>"${rastreioVal}"</strong> já está registrado no sistema!
+                                    O código de rastreio <strong>"${jaExiste.rastreio}"</strong> já está registrado no sistema!
                                 </p>
                                 <div style="background: rgba(245, 158, 11, 0.15); padding: 0.75rem 0.9rem; border-radius: 8px; border: 1px solid #fde68a; font-size: 0.88rem; color: #78350f;">
                                     <div><strong>Protocolo:</strong> #${jaExiste.id}</div>
@@ -4439,29 +4456,29 @@
 
             const hoje = new Date();
             const dataISO = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+            const horaEntradaAtual = hoje.toLocaleTimeString('pt-BR');
+            const blocoVal = document.getElementById('enc-bloco').value.toUpperCase();
+            const aptoVal = document.getElementById('enc-apto').value;
+            const moradorVal = document.getElementById('enc-morador').value;
 
             const maxId = db.encomendas.reduce((max, cur) => (cur.id && cur.id > max) ? cur.id : max, 1000);
-            const nextId = maxId + 1;
 
-            const volInput = document.getElementById('enc-volume');
-            const volumeQtd = Math.max(1, parseInt(volInput ? volInput.value : '1', 10) || 1);
-            const obsVolume = volumeQtd > 1 ? `${volumeQtd} volumes` : "";
-
-            const item = {
-                id: nextId,
-                rastreio: document.getElementById('enc-rastreio').value,
+            const novosItens = rastreiosParaRegistrar.map((rastreioItem, idx) => ({
+                id: maxId + 1 + idx,
+                rastreio: rastreioItem,
                 plataforma: plat,
-                bloco: document.getElementById('enc-bloco').value.toUpperCase(),
-                apto: document.getElementById('enc-apto').value,
-                morador: document.getElementById('enc-morador').value,
+                bloco: blocoVal,
+                apto: aptoVal,
+                morador: moradorVal,
                 entregador: "",
                 status: 'Recebido',
                 dataEntrada: dataISO,
-                horaEntrada: hoje.toLocaleTimeString('pt-BR'),
+                horaEntrada: horaEntradaAtual,
                 dataEntrega: "", horaEntrega: "", porteiroEntrega: "", assinaturaRaw: "",
-                observacao: obsVolume
-            };
-            db.encomendas.unshift(item);
+                observacao: ""
+            }));
+
+            db.encomendas.unshift(...novosItens);
             saveStorage();
             prepareEntrada();
 
@@ -4472,7 +4489,11 @@
             }, 60);
 
             // Notificação instantânea não-bloqueante
-            exibirToastRapido(`✅ Protocolo <strong>#${item.id}</strong> registrado com sucesso!`);
+            if (novosItens.length > 1) {
+                exibirToastRapido(`✅ ${novosItens.length} volumes registrados (<strong>#${novosItens[0].id}</strong> a <strong>#${novosItens[novosItens.length - 1].id}</strong>)!`);
+            } else {
+                exibirToastRapido(`✅ Protocolo <strong>#${novosItens[0].id}</strong> registrado com sucesso!`);
+            }
         }
 
         // ==========================================
@@ -5658,6 +5679,11 @@
             if (!cod) return "-";
             const str = String(cod).trim();
             if (str.length <= 20) return str;
+            const volMatch = str.match(/(\s*\/\d+)$/);
+            if (volMatch && volMatch[1].length < 20) {
+                const suffix = volMatch[1];
+                return str.substring(0, 20 - suffix.length) + suffix;
+            }
             return str.substring(0, 20);
         }
 
