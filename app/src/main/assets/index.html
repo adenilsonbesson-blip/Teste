@@ -4928,7 +4928,7 @@
         function populateBaixasBlocos() {
             const bSel = document.getElementById('baixa-bloco-select');
             const isExameItem = e => e.tipo === 'Exame' || (e.laboratorio && String(e.laboratorio).trim() !== '');
-            const pendentes = db.encomendas.filter(e => e.status === 'Recebido' && (baixaFiltroTipo === 'exames' ? isExameItem(e) : !isExameItem(e)));
+            const pendentes = db.encomendas.filter(e => e.status === 'Recebido' && (baixaFiltroTipo === 'exames' ? isExameItem(e) : true));
             const blocosComPendentes = [...new Set(pendentes.map(e => e.bloco))];
             
             bSel.innerHTML = '<option value="">Escolha o Bloco</option>' +
@@ -4976,7 +4976,7 @@
             if (checkAll) checkAll.checked = false;
 
             const isExameItem = e => e.tipo === 'Exame' || (e.laboratorio && String(e.laboratorio).trim() !== '');
-            const list = db.encomendas.filter(e => e.status === 'Recebido' && e.bloco === bloco && (baixaFiltroTipo === 'exames' ? isExameItem(e) : !isExameItem(e)));
+            const list = db.encomendas.filter(e => e.status === 'Recebido' && e.bloco === bloco && (baixaFiltroTipo === 'exames' ? isExameItem(e) : true));
 
             // Atualiza o resumo com a quantidade total de itens pendentes do bloco
             if (blocoNomeEl) blocoNomeEl.textContent = bloco || "-";
@@ -5042,27 +5042,37 @@
                 });
             } else {
                 list.forEach(e => {
+                    const isExame = isExameItem(e);
                     const isCentral = isBlocoCentral(e.bloco);
                     const moradorTexto = isCentral ? (e.morador || "Central / Geral") : (e.morador || "Não informado");
                     const aptoTexto = (e.apto && String(e.apto).trim() !== "") ? e.apto : "-";
+                    const labTexto = (e.laboratorio && String(e.laboratorio).trim() !== "") ? e.laboratorio : (e.plataforma || "Laboratório");
                     const plataformaTexto = (e.plataforma && String(e.plataforma).trim() !== "") ? e.plataforma : "Geral";
-                    const rastreioTexto = e.rastreio || "-";
+                    const rastreioTexto = e.rastreio || (isExame ? `EX-${e.id}` : "-");
                     const blocoItemTexto = e.bloco || bloco || "-";
                     const dataHoraFormatada = `${(e.dataEntrada || "").split('-').reverse().join('/')} ${(e.horaEntrada || "")}`;
 
+                    const rowStyle = isExame ? 'background-color: #f0fdfa;' : '';
+                    const codCellHtml = isExame
+                        ? `<span style="color: #0f766e;">🧪 ${rastreioTexto}</span>`
+                        : `📦 ${rastreioTexto}`;
+                    const origemBadgeHtml = isExame
+                        ? `<span style="background: #ccfbf1; color: #0f766e; padding: 3px 8px; border-radius: 6px; font-weight: 800; font-size: 0.8rem; border: 1px solid #5eead4;">🧪 Exame: ${labTexto}</span>`
+                        : `<span style="background: #fff7ed; color: #c2410c; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; border: 1px solid #fdba74;">🏷️ ${plataformaTexto}</span>`;
+
                     linhasHtml.push(`
-                        <tr id="baixa-row-${e.id}" class="baixa-tabela-linha" onclick="clicarLinhaTabelaBaixa(event, ${e.id})">
+                        <tr id="baixa-row-${e.id}" class="baixa-tabela-linha" style="${rowStyle}" onclick="clicarLinhaTabelaBaixa(event, ${e.id})">
                             <td style="padding: 0.7rem 0.5rem; text-align: center; vertical-align: middle;" onclick="event.stopPropagation();">
-                                <input type="checkbox" id="chk-baixa-${e.id}" class="baixa-checkbox" value="${e.id}" onchange="toggleItemCheck(${e.id}, this.checked)" style="width: 20px; height: 20px; cursor: pointer; accent-color: #16a34a; vertical-align: middle;">
+                                <input type="checkbox" id="chk-baixa-${e.id}" class="baixa-checkbox" value="${e.id}" onchange="toggleItemCheck(${e.id}, this.checked)" style="width: 20px; height: 20px; cursor: pointer; accent-color: ${isExame ? '#0d9488' : '#16a34a'}; vertical-align: middle;">
                             </td>
                             <td style="padding: 0.7rem 0.65rem; font-weight: 700; color: #334155; white-space: nowrap; vertical-align: middle;">
                                 🕒 ${dataHoraFormatada}
                             </td>
                             <td style="padding: 0.7rem 0.65rem; font-family: monospace; font-size: 0.9rem; font-weight: 800; color: #0284c7; white-space: nowrap; vertical-align: middle;">
-                                📦 ${rastreioTexto}
+                                ${codCellHtml}
                             </td>
                             <td style="padding: 0.7rem 0.65rem; white-space: nowrap; vertical-align: middle;">
-                                <span style="background: #fff7ed; color: #c2410c; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 0.8rem; border: 1px solid #fdba74;">🏷️ ${plataformaTexto}</span>
+                                ${origemBadgeHtml}
                             </td>
                             <td style="padding: 0.7rem 0.65rem; white-space: nowrap; vertical-align: middle;">
                                 <span style="background: #f0fdf4; color: #15803d; padding: 3px 8px; border-radius: 6px; font-weight: 800; font-size: 0.82rem; border: 1px solid #86efac;">🏢 ${blocoItemTexto}</span>
@@ -5187,7 +5197,8 @@
             const totalBlocoEl = document.getElementById('baixa-resumo-total-bloco');
 
             // Total de itens pendentes para o bloco selecionado
-            const totalBloco = bloco ? db.encomendas.filter(e => e.status === 'Recebido' && e.bloco === bloco && (baixaFiltroTipo === 'exames' ? e.tipo === 'Exame' : (!e.tipo || e.tipo === 'Encomenda'))).length : 0;
+            const isExameItem = e => e.tipo === 'Exame' || (e.laboratorio && String(e.laboratorio).trim() !== '');
+            const totalBloco = bloco ? db.encomendas.filter(e => e.status === 'Recebido' && e.bloco === bloco && (baixaFiltroTipo === 'exames' ? isExameItem(e) : true)).length : 0;
             // Subtrai do total as selecionadas: ex: 10 no bloco, selecionou 4 -> exibe 6
             const restanteParaBaixa = Math.max(0, totalBloco - checks);
 
@@ -5561,11 +5572,17 @@
             const dataISO = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
             const horaAtual = hoje.toLocaleTimeString('pt-BR');
             const totalEntreguesQtd = checkboxes.length;
+            let qtdExamesBaixados = 0;
+            let qtdEncomendasBaixadas = 0;
 
             checkboxes.forEach(cb => {
                 const id = parseInt(cb.value);
                 const idx = db.encomendas.findIndex(e => e.id === id);
                 if (idx !== -1) {
+                    const ehExame = db.encomendas[idx].tipo === 'Exame' || (db.encomendas[idx].laboratorio && String(db.encomendas[idx].laboratorio).trim() !== '');
+                    if (ehExame) qtdExamesBaixados++;
+                    else qtdEncomendasBaixadas++;
+
                     db.encomendas[idx].status = 'Entregue';
                     db.encomendas[idx].porteiroEntrega = porteiroParaRegistro;
                     db.encomendas[idx].dataEntrega = dataISO;
@@ -5614,16 +5631,28 @@
             baixaPorteiroPendente = null;
             baixaPorteiroCodigoPendente = null;
 
+            const subtituloBaixa = (qtdExamesBaixados > 0 && qtdEncomendasBaixadas > 0)
+                ? 'Encomendas e exames entregues e protocolados com sucesso'
+                : (qtdExamesBaixados > 0 && qtdEncomendasBaixadas === 0)
+                    ? 'Exames entregues e protocolados com sucesso'
+                    : (isCentral ? 'Encomendas do funcionário entregues e protocoladas com sucesso' : 'Encomendas entregues e protocoladas com sucesso');
+
+            const resumoQtdTexto = (qtdExamesBaixados > 0 && qtdEncomendasBaixadas > 0)
+                ? `${qtdEncomendasBaixadas} Encomenda(s) e ${qtdExamesBaixados} Exame(s)`
+                : (qtdExamesBaixados > 0 && qtdEncomendasBaixadas === 0)
+                    ? `${totalEntreguesQtd} Exame(s)`
+                    : `${totalEntreguesQtd} Encomenda(s)`;
+
             exibirCardVerdeSucesso({
                 titulo: 'BAIXA CONCLUÍDA!',
-                subtitulo: (baixaFiltroTipo === 'exames') ? 'Exames entregues e protocolados com sucesso' : (isCentral ? 'Encomendas do funcionário entregues e protocoladas com sucesso' : 'Encomendas entregues e protocoladas com sucesso'),
+                subtitulo: subtituloBaixa,
                 icone: '✅',
                 botaoTexto: 'OK, Concluir',
                 conteudoHtml: `
                     <div style="display: flex; flex-direction: column; gap: 0.55rem;">
                         <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #86efac; padding-bottom: 0.35rem;">
                             <span style="font-weight: 600; color: #047857;">Total Entregue:</span>
-                            <span style="font-weight: 800; color: #065f46;">${totalEntreguesQtd} ${baixaFiltroTipo === 'exames' ? 'Exame(s)' : 'Encomenda(s)'}</span>
+                            <span style="font-weight: 800; color: #065f46;">${resumoQtdTexto}</span>
                         </div>
                         <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #86efac; padding-bottom: 0.35rem;">
                             <span style="font-weight: 600; color: #047857;">${isCentral ? 'Portaria / Validação:' : 'Porteiro:'}</span>
